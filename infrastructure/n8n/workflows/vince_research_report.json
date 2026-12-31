@@ -1,0 +1,39 @@
+{
+  "id": "ahlwI6XeSuNNNuIe",
+  "name": "VINCE — Research Report Webhook",
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "wh-research",
+      "webhookId": "vince-research",
+      "name": "VINCE Research Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": { "httpMethod": "POST", "path": "vince-research", "responseMode": "responseNode" }
+    },
+    {
+      "id": "code-research",
+      "name": "Structure Research Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300],
+      "parameters": {
+        "jsCode": "const req = $input.first().json;\nconst body = req.body || req;\nreturn [{ json: { status: 'COMPLETED', workflow_id: body.workflow_id || 'wf.research.report', execution_id: body.execution_id || null, topic: body.payload?.topic || 'unspecified', received_at: new Date().toISOString(), summary: 'n8n research pipeline executed cleanly.' } }];"
+      }
+    },
+    {
+      "id": "resp-research",
+      "name": "Respond to VINCE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 300],
+      "parameters": { "respondWith": "firstIncomingItem" }
+    }
+  ],
+  "connections": {
+    "VINCE Research Webhook": { "main": [[{ "node": "Structure Research Payload", "type": "main", "index": 0 }]] },
+    "Structure Research Payload": { "main": [[{ "node": "Respond to VINCE", "type": "main", "index": 0 }]] }
+  }
+}

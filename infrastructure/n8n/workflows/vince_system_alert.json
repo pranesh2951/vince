@@ -1,0 +1,39 @@
+{
+  "id": "I0r6d7gTIjJpFkJu",
+  "name": "VINCE — System Alert Webhook",
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "wh-sys",
+      "webhookId": "vince-system-alert",
+      "name": "VINCE System Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": { "httpMethod": "POST", "path": "vince-system-alert", "responseMode": "responseNode" }
+    },
+    {
+      "id": "code-sys",
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300],
+      "parameters": {
+        "jsCode": "const req = $input.first().json;\nconst body = req.body || req;\nreturn [{ json: { status: 'COMPLETED', workflow_id: body.workflow_id || 'wf.system.health-report', execution_id: body.execution_id || null, received_at: new Date().toISOString(), alert: 'System alert received by local n8n.' } }];"
+      }
+    },
+    {
+      "id": "resp-sys",
+      "name": "Respond to VINCE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 300],
+      "parameters": { "respondWith": "firstIncomingItem" }
+    }
+  ],
+  "connections": {
+    "VINCE System Alert Webhook": { "main": [[{ "node": "Format Alert", "type": "main", "index": 0 }]] },
+    "Format Alert": { "main": [[{ "node": "Respond to VINCE", "type": "main", "index": 0 }]] }
+  }
+}

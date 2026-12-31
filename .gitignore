@@ -1,0 +1,17 @@
+infrastructure/n8n/.env
+target/
+frontend/node_modules/
+frontend/dist/
+*.log
+
+# Added before GitHub push
+backups/
+*.db-wal
+*.db-shm
+*.bak
+whisper_models/
+
+
+*.db
+data/
+

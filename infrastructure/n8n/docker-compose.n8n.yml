@@ -1,0 +1,29 @@
+# Secured local-only n8n deployment for VINCE
+# Bound strictly to 127.0.0.1:5678 (never exposed to public LAN/internet).
+# Copy .env.example -> .env and set strong unique secrets before running:
+#   docker compose -f infrastructure/n8n/docker-compose.n8n.yml up -d
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: vince-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    env_file:
+      - .env
+    environment:
+      - N8N_HOST=127.0.0.1
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://127.0.0.1:5678/
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+
+volumes:
+  n8n_data:

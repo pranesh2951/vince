@@ -1,0 +1,39 @@
+{
+  "id": "gZYz0JI0MvBXdIZB",
+  "name": "VINCE — Daily Briefing Webhook",
+  "active": true,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "wh-briefing",
+      "webhookId": "vince-gateway",
+      "name": "VINCE Daily Briefing Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": { "httpMethod": "POST", "path": "vince-gateway", "responseMode": "responseNode" }
+    },
+    {
+      "id": "code-briefing",
+      "name": "Format Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300],
+      "parameters": {
+        "jsCode": "const req = $input.first().json;\nconst body = req.body || req;\nreturn [{ json: { status: 'COMPLETED', workflow_id: body.workflow_id || 'wf.integration.n8n-webhook', execution_id: body.execution_id || null, received_at: new Date().toISOString(), summary: 'n8n live orchestration completed VINCE gateway request.' } }];"
+      }
+    },
+    {
+      "id": "resp-briefing",
+      "name": "Respond to VINCE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 300],
+      "parameters": { "respondWith": "firstIncomingItem" }
+    }
+  ],
+  "connections": {
+    "VINCE Daily Briefing Webhook": { "main": [[{ "node": "Format Briefing", "type": "main", "index": 0 }]] },
+    "Format Briefing": { "main": [[{ "node": "Respond to VINCE", "type": "main", "index": 0 }]] }
+  }
+}
