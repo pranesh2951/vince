@@ -1,69 +1,39 @@
-# VINCE
+﻿# VINCE — Local-First Personal Intelligence Operating Environment
 
-**VINCE** (v0.2) is a local-first, Rust-first personal intelligence operating environment packaged as a native **Tauri 2 desktop application** (`apps/desktop/src-tauri`, `vince-desktop`) with an editorial React + TypeScript + Vite dashboard (`frontend/`).
+**VINCE** (`v0.3.0`) is a local-first, Rust-first personal intelligence operating environment packaged as a native **Tauri 2 Windows desktop app** (`apps/desktop/src-tauri`, `vince-desktop`) with an editorial React + TypeScript + Vite dashboard (`frontend/`).
 
-## Architecture Overview
+## Implemented Capabilities (Verified Locally)
 
-- **Native Desktop Shell (`apps/desktop/src-tauri/`):** Tauri 2 (`vince-desktop`, v0.2.0) embeds `vince_core::run_server("127.0.0.1:8787")` on startup via `tauri::async_runtime::spawn` and serves the built UI bundle from `frontend/dist` (`1360×860`, `#070a0d` dark canvas, minimal `core:default` capabilities).
-- **Core Backend (`crates/`):** Rust modular monolith (`Tokio`, `Axum`, `Serde`, `SQLx`, `SQLite`, `Reqwest`, `Tracing`, `Sysinfo`)
-  - `vince-common` — Shared domain models (`TaskRecord`, `MultimodalRequest`/`MultimodalResponse`, etc.) and strict task lifecycle state machine
-  - `vince-security` — Explicit folder allowlist, high-risk approval gate, input validation, SSRF URL filter, secret redaction
-  - `vince-storage` — SQLite persistence at `%LOCALAPPDATA%\VINCE\vince.db` (fallback `data/vince.db` only when `LOCALAPPDATA` is unset)
-  - `vince-model-router` — `ModelProvider` trait + live Ollama HTTP client (`http://127.0.0.1:11434`), `generate_with_images` multimodal support (`qwen3.5:2b`, `gemma4:12b`), and `think: false`
-  - `vince-core` — Axum HTTP server (`127.0.0.1:8787`), live host telemetry, RAG indexing/search, `POST /api/multimodal/analyze`, local tools (`laptop.sysinfo`, `phone.m17_status`, `sorter.preview`, approval-gated `sorter.apply`), and central task orchestrator
-- **Frontend (`frontend/`):** React + TypeScript + Vite dashboard (`frontend/dist`). `frontend/src/services/api.ts` auto-detects Tauri via `'__TAURI_INTERNALS__' in window` (routing directly to `http://127.0.0.1:8787` in desktop builds and relative `/api/*` in Vite dev mode) and includes the Multimodal Image & Docs Analyzer in the **Research** view.
+- **Central Orchestrator & Task Lifecycle (`crates/vince-core`):** Modular monolith (`Tokio`, `Axum`, `Serde`, `SQLx`, `SQLite`, `Reqwest`, `Tracing`, `Sysinfo`) with strict task state transitions, live SSE `/api/events`, approval gates, and secret redaction.
+- **Local LLM Routing (`crates/vince-model-router`):** Provider-independent Ollama client (`http://127.0.0.1:11434`, `qwen3.5:2b/4b`, `gemma4:12b`) plus vision analysis (`POST /api/multimodal/analyze`) and optional RAM-only API key mode.
+- **Warm Neural Voice Pipeline (`scripts/vince_whisper_daemon.py`):** Persistent `faster-whisper base.en` INT8 CPU daemon (~`764 ms` steady-state STT on Ryzen 5 7535HS; `small.en` selectable), native 44.1 kHz -> 16 kHz resampling, `POST /api/voice/fast-reply` (`keep_alive: "30m"`), Windows SAPI TTS, allowlisted laptop voice navigation, and 30 s natural follow-up window.
+- **Next-Gen Dual Terminal (`terminal_ws.rs`, `VinceTerminal.tsx`):** Native Shell (`pwsh`/`powershell`/`cmd`/WSL), dedicated **VCL** interpreter (no fallthrough to shell), approval-gated UAC Admin execution, PID tree kill, and AI command previews.
+- **n8n Automation Gateway (`automation.rs`, `infrastructure/n8n/`):** 12-family workflow registry, circuit breaker (3 failures -> OPEN), bounded retries (idempotent only), and atomic SHA-256 artifact persistence.
+- **Living Orbit / Aura Core UI (`frontend/`):** Radial command hub reflecting real SSE operational state, **Biggychan** emotion suggestion node, and live system telemetry.
+- **Security (`crates/vince-security`):** Anti-CSRF header (`X-Vince-Request: 1`), folder allowlists, SSRF blocks, approval gates, and word-boundary-safe secret redaction.
+
+## Verification Status
+
+- `cargo test --workspace --exclude vince-desktop`: **22/22 unit tests passing** (0 warnings).
+- `frontend`: `tsc --noEmit` & `vite build` passing.
+- `cargo build --release -p vince-desktop`: `18.66 MB` release binary built cleanly.
+- `GET /api/health`: `8/8` capabilities `ONLINE`, SQLite OK, Ollama connected.
+- *Pending manual check:* Live room-microphone speaking accuracy.
 
 ## Quick Start
 
-### 1. Native Tauri 2 Desktop Mode (Recommended)
-Launch the compiled desktop binary (`target\release\vince-desktop.exe`):
 ```powershell
+# Launch compiled desktop app
 powershell -ExecutionPolicy Bypass -File C:\Projects\AI_Agents\vince\scripts\launch-vince-desktop.ps1
-```
-Optionally create a Windows Desktop shortcut (`C:\Users\prane\OneDrive\Desktop\VINCE.lnk` with `apps\desktop\src-tauri\icons\icon.ico`):
-```powershell
-powershell -ExecutionPolicy Bypass -File C:\Projects\AI_Agents\vince\scripts\create-desktop-shortcut.ps1
-```
-If building from source first:
-```powershell
-cd C:\Projects\AI_Agents\vince\frontend
-npm run build
-cd C:\Projects\AI_Agents\vince
-$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-cargo build --release -p vince-desktop
-```
 
-### 2. Development Mode (Standalone Core + Vite HMR)
-One-command launcher (opens two PowerShell windows for `cargo run -p vince-core` and `npm run dev`):
-```powershell
-powershell -ExecutionPolicy Bypass -File C:\Projects\AI_Agents\vince\scripts\start-vince.ps1
+# Or build from source
+cd frontend; npm ci; npm run build
+cd ..; cargo build --release -p vince-desktop
 ```
-Or run manually in separate terminals:
-```powershell
-$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-cd C:\Projects\AI_Agents\vince
-cargo run -p vince-core
-```
-```powershell
-cd C:\Projects\AI_Agents\vince\frontend
-npm run dev
-```
-Open `http://127.0.0.1:5173`. Vite proxies `/api/*` directly to `http://127.0.0.1:8787`.
-
-### 3. Local Inference & Persistence
-- **Ollama (`http://127.0.0.1:11434`):** Ensure Ollama is running locally with vision-capable models such as `qwen3.5:2b` or `gemma4:12b` (plus `qwen3.5:4b` for general reasoning). Override via `VINCE_OLLAMA_URL` if needed.
-- **Database:** State persists to `%LOCALAPPDATA%\VINCE\vince.db` across restarts.
-- **Multimodal Endpoint:** Image (`image/*`, `.png`, `.jpg`, `.jpeg`, `.webp`) and plain-text/code document analysis runs locally through `POST /api/multimodal/analyze`.
 
 ## Documentation Index
-- [ARCHITECTURE.md](./ARCHITECTURE.md)
-- [SECURITY.md](./SECURITY.md)
-- [API_CONTRACTS.md](./API_CONTRACTS.md)
-- [MODEL_CONFIGURATION.md](./MODEL_CONFIGURATION.md)
-- [DEVELOPMENT.md](./DEVELOPMENT.md)
-- [TESTING.md](./TESTING.md)
-- [DEPLOYMENT.md](./DEPLOYMENT.md)
-- [CHANGELOG.md](./CHANGELOG.md)
-- [docs/PHASE0_AUDIT.md](./docs/PHASE0_AUDIT.md)
-- [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md)
-- [docs/ANDROID_AND_VOICE_ROADMAP.md](./docs/ANDROID_AND_VOICE_ROADMAP.md)
+- [ARCHITECTURE.md](./ARCHITECTURE.md) · [SECURITY.md](./SECURITY.md) · [API_CONTRACTS.md](./API_CONTRACTS.md) · [MODEL_CONFIGURATION.md](./MODEL_CONFIGURATION.md) · [DEVELOPMENT.md](./DEVELOPMENT.md) · [TESTING.md](./TESTING.md) · [DEPLOYMENT.md](./DEPLOYMENT.md) · [CHANGELOG.md](./CHANGELOG.md)
+- [docs/AUTOMATION_ARCHITECTURE.md](./docs/AUTOMATION_ARCHITECTURE.md) · [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) · [docs/ANDROID_AND_VOICE_ROADMAP.md](./docs/ANDROID_AND_VOICE_ROADMAP.md)
+
+## License
+Licensed under the [Apache License 2.0](./LICENSE).
