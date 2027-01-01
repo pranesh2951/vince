@@ -12,19 +12,33 @@
 - **Living Orbit / Aura Core UI (`frontend/`):** Radial command hub reflecting real SSE operational state, **Biggychan** emotion suggestion node, and live system telemetry.
 - **Security (`crates/vince-security`):** Anti-CSRF header (`X-Vince-Request: 1`), folder allowlists, SSRF blocks, approval gates, and word-boundary-safe secret redaction.
 
-## Verification Status
+## Architecture
 
-- `cargo test --workspace --exclude vince-desktop`: **22/22 unit tests passing** (0 warnings).
-- `frontend`: `tsc --noEmit` & `vite build` passing.
-- `cargo build --release -p vince-desktop`: `18.66 MB` release binary built cleanly.
-- `GET /api/health`: `8/8` capabilities `ONLINE`, SQLite OK, Ollama connected.
-- *Pending manual check:* Live room-microphone speaking accuracy.
+```mermaid
+flowchart LR
+    UI["React + TS Dashboard\n(frontend/)"] -->|HTTP / SSE / WS| Core["vince-core\n(Axum + Tokio Orchestrator)"]
+    Tauri["Tauri 2 Shell\n(apps/desktop/src-tauri)"] --> UI
+    Core --> Sec["vince-security\n(Allowlists, SSRF, Redaction)"]
+    Core --> Router["vince-model-router\n(Ollama / Optional RAM Key)"]
+    Core --> Store["vince-storage\n(SQLx + SQLite)"]
+    Router --> Ollama["Local Ollama\n(127.0.0.1:11434)"]
+    Core --> Voice["faster-whisper Daemon\n(scripts/vince_whisper_daemon.py)"]
+    Core --> N8N["n8n Automation Gateway\n(infrastructure/n8n/)"]
+```
+
+## Verification Status (`Beta Ready` — Local Desktop)
+
+- `cargo test --workspace --exclude vince-desktop`: **22/22 unit tests passing** (incl. 8 security tests).
+- `frontend`: `tsc --noEmit` & `vite build` passing (`v0.3.0`, synced with `Cargo.toml` & `tauri.conf.json`).
+- `cargo build --release -p vince-desktop`: `18.66 MB` portable release binary built cleanly (installer bundling pending NSIS/WiX).
+- GitHub Actions CI: `ci.yml` passing; `release.yml` builds artifacts on `workflow_dispatch` / `v*` tags.
+- *Limitations:* Live inference requires local Ollama running; Windows installer (NSIS/MSI) is not yet bundled.
 
 ## Quick Start
 
 ```powershell
-# Launch compiled desktop app
-powershell -ExecutionPolicy Bypass -File C:\Projects\AI_Agents\vince\scripts\launch-vince-desktop.ps1
+# Launch compiled desktop app (from repository root)
+powershell -ExecutionPolicy Bypass -File .\scripts\launch-vince-desktop.ps1
 
 # Or build from source
 cd frontend; npm ci; npm run build
