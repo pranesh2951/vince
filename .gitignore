@@ -15,3 +15,7 @@ whisper_models/
 *.db
 data/
 
+
+__pycache__/
+*.pyc
+
