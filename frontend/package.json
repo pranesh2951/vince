@@ -1,6 +1,6 @@
 {
-  "name": "frontend",
-  "version": "1.0.0",
+  "name": "vince-frontend",
+  "version": "0.3.0",
   "description": "",
   "main": "index.js",
   "type": "module",
@@ -12,7 +12,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "dependencies": {
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
